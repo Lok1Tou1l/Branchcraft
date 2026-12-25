@@ -1,0 +1,105 @@
+import type { LeaderboardEntry } from '../types/git';
+import { loadLocalLeaderboard, saveLocalLeaderboardEntry } from './storage';
+
+export type LeaderboardSource = 'sqlite' | 'local';
+
+export interface LeaderboardPayload {
+  playerId: string;
+  playerName: string;
+  xp: number;
+  solvedCount: number;
+  totalStars: number;
+  streak: number;
+}
+
+export interface LeaderboardResponse {
+  entries: LeaderboardEntry[];
+  totalPlayers: number;
+  source: LeaderboardSource;
+}
+
+/**
+ * Fetches rankings from the SQLite backend. If the backend route returns 404 or
+ * is unreachable (such as on a static host), falls back cleanly to browser-saved
+ * real player entries without throwing a broken error screen.
+ */
+export async function fetchLeaderboard(limit = 50): Promise<LeaderboardResponse> {
+  try {
+    const res = await fetch(`/api/leaderboard?limit=${encodeURIComponent(String(limit))}`);
+    if (res.ok) {
+      const contentType = res.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        const data = (await res.json()) as {
+          entries?: LeaderboardEntry[];
+          totalPlayers?: number;
+        };
+        return {
+          entries: data.entries ?? [],
+          totalPlayers: typeof data.totalPlayers === 'number' ? data.totalPlayers : (data.entries?.length ?? 0),
+          source: 'sqlite',
+        };
+      }
+    }
+    if (res.status === 404 || !res.ok) {
+      const localEntries = loadLocalLeaderboard();
+      return {
+        entries: localEntries,
+        totalPlayers: localEntries.length,
+        source: 'local',
+      };
+    }
+  } catch {
+    const localEntries = loadLocalLeaderboard();
+    return {
+      entries: localEntries,
+      totalPlayers: localEntries.length,
+      source: 'local',
+    };
+  }
+
+  const localEntries = loadLocalLeaderboard();
+  return {
+    entries: localEntries,
+    totalPlayers: localEntries.length,
+    source: 'local',
+  };
+}
+
+/**
+ * Saves/updates a player's score in the SQLite leaderboard (and mirrors locally
+ * so browser-saved fallback stays up to date on static hosts).
+ */
+export async function syncLeaderboardScore(payload: LeaderboardPayload): Promise<LeaderboardResponse> {
+  // Always keep local copy updated with the player's real score
+  const localEntries = saveLocalLeaderboardEntry(payload);
+
+  try {
+    const res = await fetch('/api/leaderboard', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) {
+      const contentType = res.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        const data = (await res.json()) as {
+          entries?: LeaderboardEntry[];
+          totalPlayers?: number;
+        };
+        return {
+          entries: data.entries ?? localEntries,
+          totalPlayers: typeof data.totalPlayers === 'number' ? data.totalPlayers : (data.entries?.length ?? 0),
+          source: 'sqlite',
+        };
+      }
+    }
+  } catch {
+    // Fall through to browser-saved response
+  }
+
+  return {
+    entries: localEntries,
+    totalPlayers: localEntries.length,
+    source: 'local',
+  };
+}

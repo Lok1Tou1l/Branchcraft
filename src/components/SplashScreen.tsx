@@ -1,4 +1,5 @@
-import { ArrowRight, Trophy, Volume2, VolumeX } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowRight, Lock, Trophy, Volume2, VolumeX } from 'lucide-react';
 import {
   GDG_LOGO_SRC,
   GITHUB_WORKSHOP_ICON_SRC,
@@ -7,13 +8,59 @@ import {
 } from '../git/temples';
 
 interface SplashScreenProps {
-  onStart: () => void;
-  onViewLeaderboard: () => void;
+  sessionName: string;
+  defaultName?: string;
+  onStart: (name: string) => void;
+  onViewLeaderboard: (name: string) => void;
   muted: boolean;
   onToggleMute: () => void;
 }
 
-export function SplashScreen({ onStart, onViewLeaderboard, muted, onToggleMute }: SplashScreenProps) {
+export function SplashScreen({
+  sessionName,
+  defaultName = '',
+  onStart,
+  onViewLeaderboard,
+  muted,
+  onToggleMute,
+}: SplashScreenProps) {
+  const [nameInput, setNameInput] = useState<string>(sessionName || defaultName);
+  const [nameError, setNameError] = useState<string>('');
+
+  const isLocked = Boolean(sessionName);
+
+  function resolveValidatedName(): string | null {
+    if (isLocked) return sessionName;
+    const cleaned = nameInput
+      .replace(/[\u0000-\u001F\u007F]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 28);
+    if (!cleaned) {
+      setNameError('Enter your hero name to begin your quest.');
+      return null;
+    }
+    setNameError('');
+    return cleaned;
+  }
+
+  function handleStartClick() {
+    const validName = resolveValidatedName();
+    if (!validName) return;
+    onStart(validName);
+  }
+
+  function handleLeaderboardClick() {
+    const validName = resolveValidatedName();
+    if (!validName) return;
+    onViewLeaderboard(validName);
+  }
+
+  function handleFormSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    handleStartClick();
+  }
+
   return (
     <div
       className="fixed inset-0 z-50 flex flex-col items-center justify-between overflow-y-auto bg-[#0D1411] px-6 py-9 text-[#F8F3E6]"
@@ -68,7 +115,7 @@ export function SplashScreen({ onStart, onViewLeaderboard, muted, onToggleMute }
       </div>
 
       {/* Center hero featuring official workshop emblem */}
-      <div className="animate-panel-rise relative z-10 my-8 flex max-w-2xl flex-col items-center text-center">
+      <div className="animate-panel-rise relative z-10 my-8 flex w-full max-w-2xl flex-col items-center text-center">
         <div className="flex items-center justify-center rounded-3xl border-2 border-[#D4A12A]/80 bg-[#121D17] p-3 shadow-2xl shadow-black/50">
           <img
             src={GITHUB_WORKSHOP_ICON_SRC}
@@ -97,25 +144,70 @@ export function SplashScreen({ onStart, onViewLeaderboard, muted, onToggleMute }
           a game by <span className="text-white">Lokman touil</span>
         </p>
 
-        <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row">
-          <button
-            type="button"
-            onClick={onStart}
-            className="flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg border border-amber-300/60 bg-[#C8931E] px-7 py-3 text-sm font-bold text-[#14110A] shadow-lg transition-colors duration-150 hover:bg-[#DAA42A] active:bg-[#B28116] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0D1411]"
-          >
-            <span>Start Quest</span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </button>
+        {/* Session Hero Name Entry */}
+        <form onSubmit={handleFormSubmit} className="mt-7 w-full max-w-md">
+          {isLocked ? (
+            <div className="mx-auto flex items-center justify-center gap-2 rounded-lg border border-amber-300/40 bg-[#13211A]/90 px-4 py-2.5 text-sm text-[#F7EED8]">
+              <Lock className="h-4 w-4 text-amber-300 shrink-0" aria-hidden="true" />
+              <span>
+                Hero: <strong className="font-semibold text-white">{sessionName}</strong>
+              </span>
+              <span aria-hidden="true" className="text-amber-300/40">·</span>
+              <span className="text-xs text-amber-200/80">Locked for this session</span>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center">
+              <label
+                htmlFor="hero-name-input"
+                className="text-xs font-semibold uppercase tracking-[0.16em] text-amber-200/90"
+              >
+                Enter your hero name
+              </label>
+              <input
+                id="hero-name-input"
+                type="text"
+                value={nameInput}
+                onChange={(e) => {
+                  setNameInput(e.target.value);
+                  if (nameError) setNameError('');
+                }}
+                maxLength={28}
+                autoFocus
+                autoComplete="nickname"
+                placeholder="e.g. Link of Hyrule"
+                className="mt-2 w-full rounded-lg border border-amber-300/40 bg-[#121D17]/90 px-4 py-2.5 text-center text-sm font-medium text-[#FBF6E9] placeholder:text-slate-400/80 focus:border-amber-300 focus:outline-none focus:ring-2 focus:ring-amber-300/30"
+              />
+              {nameError ? (
+                <p role="alert" className="mt-2 text-xs font-medium text-amber-300">
+                  {nameError}
+                </p>
+              ) : (
+                <p className="mt-2 text-xs text-slate-300/80">
+                  One name per session — your score updates automatically as you solve trials.
+                </p>
+              )}
+            </div>
+          )}
 
-          <button
-            type="button"
-            onClick={onViewLeaderboard}
-            className="flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg border border-amber-200/30 bg-[#121B16]/80 px-6 py-3 text-sm font-semibold text-[#F4ECDA] transition-colors duration-150 hover:border-amber-300/60 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0D1411]"
-          >
-            <Trophy className="h-4 w-4 text-amber-400" aria-hidden="true" />
-            <span>Leaderboard</span>
-          </button>
-        </div>
+          <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <button
+              type="submit"
+              className="flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg border border-amber-300/60 bg-[#C8931E] px-7 py-3 text-sm font-bold text-[#14110A] shadow-lg transition-colors duration-150 hover:bg-[#DAA42A] active:bg-[#B28116] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0D1411]"
+            >
+              <span>{isLocked ? 'Continue Quest' : 'Start Quest'}</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleLeaderboardClick}
+              className="flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg border border-amber-200/30 bg-[#121B16]/80 px-6 py-3 text-sm font-semibold text-[#F4ECDA] transition-colors duration-150 hover:border-amber-300/60 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0D1411]"
+            >
+              <Trophy className="h-4 w-4 text-amber-400" aria-hidden="true" />
+              <span>Leaderboard</span>
+            </button>
+          </div>
+        </form>
       </div>
 
       {/* Bottom workshop icon & summary */}

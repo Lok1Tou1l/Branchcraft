@@ -28,8 +28,15 @@ import { LEVELS, SANDBOX_INITIAL_STATE } from './git/levels';
 import { evaluateGoal } from './git/matcher';
 import { getTemple, GITHUB_WORKSHOP_ICON_SRC, GREAT_FAIRY_FOUNTAIN_SRC } from './git/temples';
 import type { PlayerProgress, RepoState, TerminalEntry } from './types/git';
+import { syncLeaderboardScore } from './utils/leaderboard';
 import { playMusic, playSound, setMusicMuted, unlockMusic } from './utils/sound';
-import { loadProgress, saveProgress } from './utils/storage';
+import {
+  generatePlayerId,
+  loadProgress,
+  loadSessionName,
+  saveProgress,
+  saveSessionName,
+} from './utils/storage';
 
 type CanvasMode = 'graph' | 'goal' | 'overlay';
 
@@ -73,6 +80,9 @@ const SANDBOX_QUICK_COMMANDS = [
 
 export default function App() {
   const [progress, setProgress] = useState<PlayerProgress>(() => loadProgress());
+  const [sessionName, setSessionName] = useState<string>(() => loadSessionName());
+  const [leaderboardSyncVersion, setLeaderboardSyncVersion] = useState<number>(0);
+  const [leaderboardSyncState, setLeaderboardSyncState] = useState<'idle' | 'syncing' | 'saved'>('idle');
   const [view, setView] = useState<AppView>('play');
   const [showSplash, setShowSplash] = useState<boolean>(true);
 
@@ -167,7 +177,7 @@ export default function App() {
           ? prev.streak + 1
           : 1;
 
-      const nextProgress: PlayerProgress = {
+      return {
         ...prev,
         xp: prev.xp + earnedXp,
         streak: nextStreak,
@@ -182,26 +192,6 @@ export default function App() {
           },
         },
       };
-
-      // Auto-sync to SQLite leaderboard if player already picked a display name
-      if (nextProgress.playerName.trim()) {
-        const nextSolvedCount = LEVELS.filter((l) => nextProgress.levels[l.id]?.solved).length;
-        const nextTotalStars = LEVELS.reduce((acc, l) => acc + (nextProgress.levels[l.id]?.stars ?? 0), 0);
-        fetch('/api/leaderboard', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            playerId: nextProgress.playerId,
-            playerName: nextProgress.playerName.trim(),
-            xp: nextProgress.xp,
-            solvedCount: nextSolvedCount,
-            totalStars: nextTotalStars,
-            streak: nextProgress.streak,
-          }),
-        }).catch(() => {});
-      }
-
-      return nextProgress;
     });
 
     if (victoryTimer.current) window.clearTimeout(victoryTimer.current);
@@ -533,6 +523,67 @@ export default function App() {
     sandboxTemple,
   ]);
 
+  // Auto-sync leaderboard score whenever a session name is locked or progress updates
+  useEffect(() => {
+    const activeName = sessionName.trim();
+    if (!activeName) return;
+
+    let cancelled = false;
+    setLeaderboardSyncState('syncing');
+
+    syncLeaderboardScore({
+      playerId: progress.playerId,
+      playerName: activeName,
+      xp: progress.xp,
+      solvedCount,
+      totalStars,
+      streak: progress.streak,
+    }).then(() => {
+      if (cancelled) return;
+      setLeaderboardSyncState('saved');
+      setLeaderboardSyncVersion((v) => v + 1);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionName, progress.playerId, progress.xp, solvedCount, totalStars, progress.streak]);
+
+  function handleLockSessionName(rawName: string): string {
+    // Allow strictly one hero name per session
+    if (sessionName) return sessionName;
+
+    const cleaned = rawName
+      .replace(/[\u0000-\u001F\u007F]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 28);
+    if (!cleaned) return '';
+
+    saveSessionName(cleaned);
+    setSessionName(cleaned);
+
+    const sameHero =
+      progress.playerName.trim().toLowerCase() === cleaned.toLowerCase();
+
+    if (sameHero) {
+      setProgress((prev) => ({ ...prev, playerName: cleaned }));
+    } else {
+      setProgress((prev) => ({
+        playerId: generatePlayerId(),
+        playerName: cleaned,
+        levels: {},
+        xp: 0,
+        streak: 0,
+        lastSolvedDate: null,
+        muted: prev.muted,
+      }));
+      loadLevel(0);
+    }
+
+    return cleaned;
+  }
+
   function handleToggleMute() {
     const nextMuted = !progress.muted;
     setProgress((p) => ({ ...p, muted: nextMuted }));
@@ -591,6 +642,12 @@ export default function App() {
                 />
                 <div>
                   <div className="flex flex-wrap items-center gap-2 text-xs text-amber-200 tabular-nums">
+                    {sessionName && (
+                      <>
+                        <span className="font-semibold text-white">Hero {sessionName}</span>
+                        <span aria-hidden="true" className="text-amber-200/50">·</span>
+                      </>
+                    )}
                     <span className="font-semibold tracking-wider">{currentTemple.name}</span>
                     <span aria-hidden="true" className="text-amber-200/50">·</span>
                     <span>{currentTemple.relicName}</span>
@@ -1030,10 +1087,13 @@ export default function App() {
       {view === 'leaderboard' && (
         <LeaderboardView
           progress={progress}
+          sessionName={sessionName}
           solvedCount={solvedCount}
           totalStars={totalStars}
           totalLevels={LEVELS.length}
-          onUpdatePlayerName={(name) => setProgress((prev) => ({ ...prev, playerName: name }))}
+          syncVersion={leaderboardSyncVersion}
+          syncState={leaderboardSyncState}
+          onOpenNamePrompt={() => setShowSplash(true)}
         />
       )}
 
@@ -1045,14 +1105,18 @@ export default function App() {
       {/* ─── SPLASH SCREEN ─────────────────────────────────────────── */}
       {showSplash && (
         <SplashScreen
+          sessionName={sessionName}
+          defaultName={progress.playerName}
           muted={progress.muted}
           onToggleMute={handleToggleMute}
-          onStart={() => {
+          onStart={(name) => {
+            if (!handleLockSessionName(name)) return;
             unlockMusic();
             setShowSplash(false);
             setView('play');
           }}
-          onViewLeaderboard={() => {
+          onViewLeaderboard={(name) => {
+            if (!handleLockSessionName(name)) return;
             unlockMusic();
             setShowSplash(false);
             setView('leaderboard');

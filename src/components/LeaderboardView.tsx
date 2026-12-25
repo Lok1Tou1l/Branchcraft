@@ -1,92 +1,48 @@
 import { useCallback, useEffect, useState } from 'react';
-import { RefreshCw, Star, Trophy, CheckCircle2, AlertCircle } from 'lucide-react';
+import { RefreshCw, Star, Trophy, CheckCircle2, Lock, Info } from 'lucide-react';
 import type { LeaderboardEntry, PlayerProgress } from '../types/git';
+import { fetchLeaderboard, type LeaderboardSource } from '../utils/leaderboard';
 
 interface LeaderboardViewProps {
   progress: PlayerProgress;
+  sessionName: string;
   solvedCount: number;
   totalStars: number;
   totalLevels: number;
-  onUpdatePlayerName: (name: string) => void;
+  syncVersion: number;
+  syncState: 'idle' | 'syncing' | 'saved';
+  onOpenNamePrompt: () => void;
 }
 
 export function LeaderboardView({
   progress,
+  sessionName,
   solvedCount,
   totalStars,
   totalLevels,
-  onUpdatePlayerName,
+  syncVersion,
+  syncState,
+  onOpenNamePrompt,
 }: LeaderboardViewProps) {
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [totalPlayers, setTotalPlayers] = useState<number>(0);
+  const [source, setSource] = useState<LeaderboardSource>('sqlite');
   const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string>('');
-  const [nameInput, setNameInput] = useState<string>(progress.playerName);
-  const [submitting, setSubmitting] = useState<boolean>(false);
-  const [submitMessage, setSubmitMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const fetchLeaderboard = useCallback(async () => {
+  const loadRankings = useCallback(async () => {
     setLoading(true);
-    setError('');
-    try {
-      const res = await fetch('/api/leaderboard?limit=50');
-      if (!res.ok) throw new Error('Unable to fetch leaderboard.');
-      const data = (await res.json()) as { entries: LeaderboardEntry[]; totalPlayers: number };
-      setEntries(data.entries ?? []);
-      setTotalPlayers(data.totalPlayers ?? 0);
-    } catch {
-      setError('Could not load the SQLite leaderboard right now. Please try refreshing.');
-    } finally {
-      setLoading(false);
-    }
+    const result = await fetchLeaderboard(50);
+    setEntries(result.entries);
+    setTotalPlayers(result.totalPlayers);
+    setSource(result.source);
+    setLoading(false);
   }, []);
 
   useEffect(() => {
-    fetchLeaderboard();
-  }, [fetchLeaderboard]);
+    loadRankings();
+  }, [loadRankings, syncVersion]);
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    const cleaned = nameInput.trim();
-    if (!cleaned) {
-      setSubmitMessage({ ok: false, text: 'Enter a hero name before saving your score.' });
-      return;
-    }
-
-    setSubmitting(true);
-    setSubmitMessage(null);
-    try {
-      const res = await fetch('/api/leaderboard', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          playerId: progress.playerId,
-          playerName: cleaned,
-          xp: progress.xp,
-          solvedCount,
-          totalStars,
-          streak: progress.streak,
-        }),
-      });
-      const data = (await res.json()) as {
-        error?: string;
-        entries?: LeaderboardEntry[];
-        totalPlayers?: number;
-      };
-      if (!res.ok) {
-        setSubmitMessage({ ok: false, text: data.error || 'Could not save score.' });
-        return;
-      }
-      onUpdatePlayerName(cleaned);
-      if (data.entries) setEntries(data.entries);
-      if (typeof data.totalPlayers === 'number') setTotalPlayers(data.totalPlayers);
-      setSubmitMessage({ ok: true, text: 'Your score is carved into the Hall of Heroes.' });
-    } catch {
-      setSubmitMessage({ ok: false, text: 'Network error while saving your score.' });
-    } finally {
-      setSubmitting(false);
-    }
-  }
+  const activeName = sessionName || progress.playerName;
 
   return (
     <main className="mx-auto w-full max-w-[1160px] px-4 py-8 sm:px-6 lg:px-8">
@@ -99,7 +55,9 @@ export function LeaderboardView({
             Hall of Heroes
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#4F5A52] sm:text-base">
-            Leaderboard rankings stored persistently in SQLite and ordered by total XP, stars earned, and temple trials cleared.
+            {source === 'sqlite'
+              ? 'Rankings stored persistently in SQLite and updated automatically whenever you solve a temple trial.'
+              : 'Rankings updated automatically whenever you solve a temple trial.'}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2 text-xs sm:text-sm text-[#4F5A52] tabular-nums">
             <span>{totalPlayers} ranked hero{totalPlayers === 1 ? '' : 'es'}</span>
@@ -114,7 +72,7 @@ export function LeaderboardView({
 
         <button
           type="button"
-          onClick={fetchLeaderboard}
+          onClick={loadRankings}
           disabled={loading}
           className="flex cursor-pointer items-center gap-2 self-start whitespace-nowrap rounded-lg border border-[#D8CCB0] bg-[#FCF9F2] px-4 py-2 text-sm font-medium text-[#3C4740] transition-colors hover:bg-[#F1EAD9] disabled:opacity-50 md:self-auto"
         >
@@ -123,69 +81,52 @@ export function LeaderboardView({
         </button>
       </div>
 
-      {/* Submit / Update Score Form */}
+      {/* Session Hero Identity Card (locked for the session) */}
       <section className="mt-8 rounded-xl border border-[#D8CCB0] bg-[#FCF9F2] p-6">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div className="flex-1">
-            <h2 className="font-display text-lg font-bold text-[#18211C]">
-              Record your quest
-            </h2>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Lock className="h-4 w-4 text-[#B8861B] shrink-0" aria-hidden="true" />
+              <h2 className="font-display text-lg font-bold text-[#18211C]">
+                {activeName ? `Playing as ${activeName}` : 'Hero name required'}
+              </h2>
+            </div>
             <p className="mt-1 text-sm text-[#4F5A52]">
-              Save your current progress ({progress.xp} XP · {solvedCount} cleared · {totalStars} stars) or update your name.
+              {activeName
+                ? 'Locked for this session (one name per session). Your score updates automatically after every solved trial.'
+                : 'Choose your hero name on the start screen to record your score automatically.'}
             </p>
           </div>
 
-          <form onSubmit={handleSubmit} className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <input
-              type="text"
-              value={nameInput}
-              onChange={(e) => setNameInput(e.target.value)}
-              maxLength={28}
-              placeholder="Your hero name"
-              aria-label="Hero display name for leaderboard"
-              className="w-full rounded-lg border border-[#C9B88E] bg-white px-3.5 py-2 text-sm text-[#18211C] placeholder:text-[#8E8B7E] focus:border-[#1E6B47] focus:outline-none focus:ring-2 focus:ring-[#1E6B47]/20 sm:w-60"
-            />
+          {activeName ? (
+            <div className="inline-flex items-center gap-2 self-start rounded-lg border border-[#B9DAC9] bg-[#ECF5F0] px-3.5 py-2 text-xs font-semibold text-[#1E6B47] sm:self-auto shrink-0">
+              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{syncState === 'syncing' ? 'Updating score...' : 'Auto-sync active'}</span>
+            </div>
+          ) : (
             <button
-              type="submit"
-              disabled={submitting}
-              className="cursor-pointer whitespace-nowrap rounded-lg border border-[#144B32] bg-[#1E6B47] px-5 py-2 text-sm font-semibold text-[#FCF9F2] transition-colors hover:bg-[#175538] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B8861B] focus-visible:ring-offset-2"
+              type="button"
+              onClick={onOpenNamePrompt}
+              className="cursor-pointer self-start whitespace-nowrap rounded-lg border border-[#144B32] bg-[#1E6B47] px-5 py-2 text-sm font-semibold text-[#FCF9F2] transition-colors hover:bg-[#175538] sm:self-auto"
             >
-              {submitting ? 'Saving...' : progress.playerName ? 'Update Score' : 'Save Score'}
+              Enter Hero Name
             </button>
-          </form>
+          )}
         </div>
 
-        {submitMessage && (
-          <div
-            className={`mt-4 flex items-center gap-2 text-sm ${
-              submitMessage.ok ? 'text-[#1E6B47]' : 'text-[#A62F1B]'
-            }`}
-          >
-            {submitMessage.ok ? (
-              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-            ) : (
-              <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-            )}
-            <span>{submitMessage.text}</span>
+        {source === 'local' && (
+          <div className="mt-4 flex items-start gap-2 rounded-lg border border-[#E5D39F] bg-[#FBF4DF] px-3.5 py-2.5 text-xs text-[#6B4E0E]">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#B8861B]" aria-hidden="true" />
+            <span>
+              The SQLite leaderboard server isn&apos;t reachable on this host, so your rankings are being saved automatically in this browser.
+            </span>
           </div>
         )}
       </section>
 
       {/* Leaderboard Table */}
       <section className="mt-8 overflow-hidden rounded-xl border border-[#D8CCB0] bg-[#FCF9F2]">
-        {error ? (
-          <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
-            <AlertCircle className="h-8 w-8 text-[#B83A1E]" aria-hidden="true" />
-            <p className="mt-3 text-sm text-[#3C4740]">{error}</p>
-            <button
-              type="button"
-              onClick={fetchLeaderboard}
-              className="mt-4 cursor-pointer rounded-lg border border-[#D8CCB0] bg-white px-4 py-2 text-sm font-medium text-[#3C4740] hover:bg-[#F1EAD9]"
-            >
-              Try again
-            </button>
-          </div>
-        ) : loading && entries.length === 0 ? (
+        {loading && entries.length === 0 ? (
           <div className="px-6 py-14 text-center text-sm text-[#646F66]">
             Loading rankings...
           </div>
@@ -196,7 +137,7 @@ export function LeaderboardView({
               The tablet awaits its first hero
             </h3>
             <p className="mt-1 max-w-md text-sm text-[#4F5A52]">
-              Enter your name above and save your progress to claim the #1 spot in the Hall of Heroes.
+              Solve a temple trial and your hero score will appear here automatically.
             </p>
           </div>
         ) : (
