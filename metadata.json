@@ -1,0 +1,6 @@
+{
+  "name": "Branchcraft",
+  "description": "A gamified Git learning game where players solve visual commit-graph puzzles using branching, committing, merging, rebasing, cherry-picking, resetting, and tagging.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
