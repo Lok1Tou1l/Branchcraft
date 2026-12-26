@@ -480,7 +480,7 @@ export default function App() {
     } else if (view === 'leaderboard') {
       setAreaEntrance({
         key: nextKey,
-        eyebrow: 'SQLite Chronicles',
+        eyebrow: 'Chronicles of Hyrule',
         title: 'Hall of Heroes',
         subtitle: 'Champions of the Golden Triforce',
         accentColor: '#E5B742',

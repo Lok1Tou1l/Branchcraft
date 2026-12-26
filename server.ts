@@ -1,74 +1,48 @@
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const DATA_DIR = path.resolve(__dirname, 'data');
-fs.mkdirSync(DATA_DIR, { recursive: true });
-const DB_PATH = path.resolve(DATA_DIR, 'leaderboard.sqlite');
+interface LeaderboardRow {
+  playerId: string;
+  playerName: string;
+  xp: number;
+  solvedCount: number;
+  totalStars: number;
+  streak: number;
+  updatedAt: string;
+}
 
-const db = new DatabaseSync(DB_PATH);
-db.exec(`
-  PRAGMA journal_mode = WAL;
-  CREATE TABLE IF NOT EXISTS leaderboard (
-    player_id TEXT PRIMARY KEY,
-    player_name TEXT NOT NULL,
-    xp INTEGER NOT NULL DEFAULT 0 CHECK (xp >= 0 AND xp <= 5000),
-    solved_count INTEGER NOT NULL DEFAULT 0 CHECK (solved_count >= 0 AND solved_count <= 12),
-    total_stars INTEGER NOT NULL DEFAULT 0 CHECK (total_stars >= 0 AND total_stars <= 36),
-    streak INTEGER NOT NULL DEFAULT 0 CHECK (streak >= 0 AND streak <= 3650),
-    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-  );
-  CREATE INDEX IF NOT EXISTS idx_leaderboard_rank
-    ON leaderboard (xp DESC, total_stars DESC, solved_count DESC, updated_at ASC);
-`);
-
-const selectTopStmt = db.prepare(`
-  SELECT
-    player_id AS playerId,
-    player_name AS playerName,
-    xp,
-    solved_count AS solvedCount,
-    total_stars AS totalStars,
-    streak,
-    updated_at AS updatedAt
-  FROM leaderboard
-  ORDER BY xp DESC, total_stars DESC, solved_count DESC, updated_at ASC
-  LIMIT ?
-`);
-
-const countPlayersStmt = db.prepare(`SELECT COUNT(*) AS total FROM leaderboard`);
-
-const selectPlayerStmt = db.prepare(`
-  SELECT
-    player_id AS playerId,
-    player_name AS playerName,
-    xp,
-    solved_count AS solvedCount,
-    total_stars AS totalStars,
-    streak,
-    updated_at AS updatedAt
-  FROM leaderboard
-  WHERE player_id = ?
-`);
-
-const upsertPlayerStmt = db.prepare(`
-  INSERT INTO leaderboard (player_id, player_name, xp, solved_count, total_stars, streak, updated_at)
-  VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
-  ON CONFLICT(player_id) DO UPDATE SET
-    player_name = excluded.player_name,
-    xp = MAX(leaderboard.xp, excluded.xp),
-    solved_count = MAX(leaderboard.solved_count, excluded.solved_count),
-    total_stars = MAX(leaderboard.total_stars, excluded.total_stars),
-    streak = MAX(leaderboard.streak, excluded.streak),
-    updated_at = datetime('now')
-`);
+interface LeaderboardDbFile {
+  version: number;
+  updatedAt: string;
+  players: LeaderboardRow[];
+}
 
 const PLAYER_ID_RE = /^[a-zA-Z0-9_-]{8,64}$/;
+
+/** Resolves a writable path for leaderboard.db (prefers ./data/leaderboard.db). */
+function resolveDbPath(): string {
+  const preferredDir = path.resolve(__dirname, 'data');
+  const preferredPath = path.resolve(preferredDir, 'leaderboard.db');
+  try {
+    fs.mkdirSync(preferredDir, { recursive: true });
+    fs.accessSync(preferredDir, fs.constants.W_OK);
+    return preferredPath;
+  } catch {
+    const tmpDir = path.resolve('/tmp', 'hyrule-git-leaderboard');
+    fs.mkdirSync(tmpDir, { recursive: true });
+    return path.resolve(tmpDir, 'leaderboard.db');
+  }
+}
+
+const DB_PATH = resolveDbPath();
+
+/** Serializes writes so concurrent score updates never overwrite each other. */
+let writeQueue: Promise<void> = Promise.resolve();
 
 function sanitizeName(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
@@ -87,22 +61,128 @@ function parseBoundedInt(raw: unknown, min: number, max: number): number | null 
   return val;
 }
 
-interface LeaderboardRow {
-  playerId: string;
-  playerName: string;
-  xp: number;
-  solvedCount: number;
-  totalStars: number;
-  streak: number;
-  updatedAt: string;
+function normalizeRow(raw: unknown): LeaderboardRow | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  const playerId = typeof obj.playerId === 'string' ? obj.playerId.trim() : '';
+  if (!PLAYER_ID_RE.test(playerId)) return null;
+
+  const playerName = sanitizeName(obj.playerName);
+  if (!playerName) return null;
+
+  const xp = parseBoundedInt(Number(obj.xp), 0, 5000) ?? 0;
+  const solvedCount = parseBoundedInt(Number(obj.solvedCount), 0, 12) ?? 0;
+  const totalStars = parseBoundedInt(Number(obj.totalStars), 0, 36) ?? 0;
+  const streak = parseBoundedInt(Number(obj.streak ?? 0), 0, 3650) ?? 0;
+  const updatedAt =
+    typeof obj.updatedAt === 'string' && obj.updatedAt.trim()
+      ? obj.updatedAt.trim()
+      : new Date().toISOString();
+
+  return { playerId, playerName, xp, solvedCount, totalStars, streak, updatedAt };
 }
 
-function getRankedEntries(limit: number) {
-  const rows = selectTopStmt.all(limit) as unknown as LeaderboardRow[];
-  return rows.map((row, idx) => ({
+function writeDbFile(players: LeaderboardRow[]): void {
+  const dir = path.dirname(DB_PATH);
+  fs.mkdirSync(dir, { recursive: true });
+  const payload: LeaderboardDbFile = {
+    version: 1,
+    updatedAt: new Date().toISOString(),
+    players,
+  };
+  const serialized = JSON.stringify(payload, null, 2) + '\n';
+  const tempPath = path.join(dir, `.leaderboard.db.${process.pid}.${Date.now()}.tmp`);
+  fs.writeFileSync(tempPath, serialized, 'utf8');
+  fs.renameSync(tempPath, DB_PATH);
+}
+
+function readDbPlayers(): LeaderboardRow[] {
+  try {
+    if (!fs.existsSync(DB_PATH)) {
+      writeDbFile([]);
+      return [];
+    }
+    const rawText = fs.readFileSync(DB_PATH, 'utf8').trim();
+    if (!rawText) {
+      return [];
+    }
+    const parsed = JSON.parse(rawText) as Partial<LeaderboardDbFile> | LeaderboardRow[];
+    const sourceList = Array.isArray(parsed)
+      ? parsed
+      : Array.isArray(parsed?.players)
+      ? parsed.players
+      : [];
+
+    const byId = new Map<string, LeaderboardRow>();
+    for (const item of sourceList) {
+      const clean = normalizeRow(item);
+      if (clean) {
+        byId.set(clean.playerId, clean);
+      }
+    }
+    return Array.from(byId.values());
+  } catch {
+    return [];
+  }
+}
+
+function sortAndRank(players: LeaderboardRow[], limit: number) {
+  const sorted = [...players].sort((a, b) => {
+    if (b.xp !== a.xp) return b.xp - a.xp;
+    if (b.totalStars !== a.totalStars) return b.totalStars - a.totalStars;
+    if (b.solvedCount !== a.solvedCount) return b.solvedCount - a.solvedCount;
+    return a.updatedAt.localeCompare(b.updatedAt);
+  });
+
+  return sorted.slice(0, limit).map((row, idx) => ({
     rank: idx + 1,
     ...row,
   }));
+}
+
+function upsertPlayerInDb(next: LeaderboardRow): Promise<{
+  saved: LeaderboardRow;
+  players: LeaderboardRow[];
+}> {
+  let result: { saved: LeaderboardRow; players: LeaderboardRow[] } = {
+    saved: next,
+    players: [next],
+  };
+
+  writeQueue = writeQueue
+    .catch(() => undefined)
+    .then(() => {
+      const current = readDbPlayers();
+      const idx = current.findIndex((p) => p.playerId === next.playerId);
+      let saved: LeaderboardRow;
+
+      if (idx >= 0) {
+        const prev = current[idx];
+        saved = {
+          playerId: prev.playerId,
+          playerName: next.playerName,
+          xp: Math.max(prev.xp, next.xp),
+          solvedCount: Math.max(prev.solvedCount, next.solvedCount),
+          totalStars: Math.max(prev.totalStars, next.totalStars),
+          streak: Math.max(prev.streak, next.streak),
+          updatedAt: new Date().toISOString(),
+        };
+        current[idx] = saved;
+      } else {
+        saved = { ...next, updatedAt: new Date().toISOString() };
+        current.push(saved);
+      }
+
+      writeDbFile(current);
+      result = { saved, players: current };
+    });
+
+  return writeQueue.then(() => result);
+}
+
+// Ensure leaderboard.db exists cleanly at startup
+if (!fs.existsSync(DB_PATH)) {
+  writeDbFile([]);
 }
 
 async function startServer() {
@@ -117,18 +197,19 @@ async function startServer() {
         ? Math.max(1, Math.min(100, Math.floor(limitParam)))
         : 50;
 
-      const entries = getRankedEntries(limit);
-      const countRow = countPlayersStmt.get() as { total: number } | undefined;
+      const players = readDbPlayers();
+      const entries = sortAndRank(players, limit);
       res.json({
         entries,
-        totalPlayers: countRow?.total ?? entries.length,
+        totalPlayers: players.length,
+        storage: 'db',
       });
     } catch {
-      res.status(500).json({ error: 'Failed to load leaderboard.' });
+      res.status(500).json({ error: 'Failed to read leaderboard database file.' });
     }
   });
 
-  app.post('/api/leaderboard', (req, res) => {
+  app.post('/api/leaderboard', async (req, res) => {
     try {
       const body = req.body as Record<string, unknown> | undefined;
       if (!body || typeof body !== 'object') {
@@ -158,19 +239,25 @@ async function startServer() {
         return;
       }
 
-      upsertPlayerStmt.run(playerId, playerName, xp, solvedCount, totalStars, streak);
+      const { saved, players } = await upsertPlayerInDb({
+        playerId,
+        playerName,
+        xp,
+        solvedCount,
+        totalStars,
+        streak,
+        updatedAt: new Date().toISOString(),
+      });
 
-      const saved = selectPlayerStmt.get(playerId) as unknown as LeaderboardRow | undefined;
-      const entries = getRankedEntries(50);
-      const countRow = countPlayersStmt.get() as { total: number } | undefined;
-
+      const entries = sortAndRank(players, 50);
       res.json({
-        entry: saved ?? null,
+        entry: saved,
         entries,
-        totalPlayers: countRow?.total ?? entries.length,
+        totalPlayers: players.length,
+        storage: 'db',
       });
     } catch {
-      res.status(500).json({ error: 'Failed to save leaderboard score.' });
+      res.status(500).json({ error: 'Failed to write leaderboard database file.' });
     }
   });
 
@@ -201,7 +288,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`A Link Between Branches server listening on http://0.0.0.0:${PORT}`);
+    console.log(`A Link Between Branches server listening on http://0.0.0.0:${PORT} (db: ${DB_PATH})`);
   });
 }
 

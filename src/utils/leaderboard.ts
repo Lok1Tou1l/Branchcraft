@@ -1,7 +1,7 @@
 import type { LeaderboardEntry } from '../types/git';
 import { loadLocalLeaderboard, saveLocalLeaderboardEntry } from './storage';
 
-export type LeaderboardSource = 'sqlite' | 'local';
+export type LeaderboardSource = 'db' | 'local';
 
 export interface LeaderboardPayload {
   playerId: string;
@@ -19,13 +19,15 @@ export interface LeaderboardResponse {
 }
 
 /**
- * Fetches rankings from the SQLite backend. If the backend route returns 404 or
- * is unreachable (such as on a static host), falls back cleanly to browser-saved
- * real player entries without throwing a broken error screen.
+ * Fetches rankings directly from the server's leaderboard.db endpoint. If the
+ * route is unreachable (such as on a static host), falls back cleanly to
+ * browser-saved real player entries without throwing a broken error screen.
  */
 export async function fetchLeaderboard(limit = 50): Promise<LeaderboardResponse> {
   try {
-    const res = await fetch(`/api/leaderboard?limit=${encodeURIComponent(String(limit))}`);
+    const res = await fetch(`/api/leaderboard?limit=${encodeURIComponent(String(limit))}`, {
+      cache: 'no-store',
+    });
     if (res.ok) {
       const contentType = res.headers.get('content-type') || '';
       if (contentType.includes('application/json')) {
@@ -36,7 +38,7 @@ export async function fetchLeaderboard(limit = 50): Promise<LeaderboardResponse>
         return {
           entries: data.entries ?? [],
           totalPlayers: typeof data.totalPlayers === 'number' ? data.totalPlayers : (data.entries?.length ?? 0),
-          source: 'sqlite',
+          source: 'db',
         };
       }
     }
@@ -66,7 +68,7 @@ export async function fetchLeaderboard(limit = 50): Promise<LeaderboardResponse>
 }
 
 /**
- * Saves/updates a player's score in the SQLite leaderboard (and mirrors locally
+ * Saves/updates a player's score directly in leaderboard.db (and mirrors locally
  * so browser-saved fallback stays up to date on static hosts).
  */
 export async function syncLeaderboardScore(payload: LeaderboardPayload): Promise<LeaderboardResponse> {
@@ -89,7 +91,7 @@ export async function syncLeaderboardScore(payload: LeaderboardPayload): Promise
         return {
           entries: data.entries ?? localEntries,
           totalPlayers: typeof data.totalPlayers === 'number' ? data.totalPlayers : (data.entries?.length ?? 0),
-          source: 'sqlite',
+          source: 'db',
         };
       }
     }

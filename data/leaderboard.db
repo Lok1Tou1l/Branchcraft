@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-26T15:12:16.575Z",
+  "players": [
+    {
+      "playerId": "bc_c4db0f1cafa94dfeb9eb4b78",
+      "playerName": "Hero of Time",
+      "xp": 0,
+      "solvedCount": 0,
+      "totalStars": 0,
+      "streak": 0,
+      "updatedAt": "2026-12-26 15:05:00"
+    }
+  ]
+}
