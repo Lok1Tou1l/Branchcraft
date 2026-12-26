@@ -43,18 +43,18 @@ export function VictoryModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0C1410]/60 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#081523]/65 p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="victory-title"
     >
-      <div className="animate-panel-rise w-full max-w-md overflow-hidden rounded-2xl border-2 border-[#C89B2B] bg-[#FCF9F2] shadow-2xl">
+      <div className="animate-panel-rise w-full max-w-md overflow-hidden rounded-2xl border-2 border-[#8FBAD9] bg-[#F8FBFE] shadow-2xl">
         {/* Temple header banner with official workshop logo */}
         <div
           className={`flex items-center justify-between gap-4 bg-gradient-to-r ${temple.bannerGradient} px-6 py-5`}
         >
           <div>
-            <span className="text-xs font-semibold tracking-wider text-amber-200">
+            <span className="text-xs font-semibold tracking-wider text-sky-200">
               {temple.name}
             </span>
             <div className="mt-1">
@@ -69,7 +69,7 @@ export function VictoryModal({
           <img
             src={GITHUB_WORKSHOP_ICON_SRC}
             alt="GitHub Workshop icon"
-            className="h-12 w-12 rounded-xl border border-amber-300/60 object-contain shadow-md shrink-0"
+            className="h-12 w-12 rounded-xl border border-sky-200/60 object-contain shadow-md shrink-0"
             referrerPolicy="no-referrer"
           />
         </div>
@@ -81,7 +81,7 @@ export function VictoryModal({
                 <Star
                   key={idx}
                   className={`h-6 w-6 ${
-                    idx <= stars ? 'fill-[#D99B16] text-[#B8800E]' : 'text-[#DFD5BC]'
+                    idx <= stars ? 'fill-[#D99B16] text-[#B8800E]' : 'text-[#C8D9E8]'
                   }`}
                   aria-hidden="true"
                 />
@@ -90,31 +90,31 @@ export function VictoryModal({
             <TriforceEmblem clearedTemples={clearedTemples} size="sm" showCaption={false} />
           </div>
 
-          <h2 id="victory-title" className="mt-3 font-display text-2xl font-bold text-[#18211C]">
+          <h2 id="victory-title" className="mt-3 font-display text-2xl font-bold text-[#152431]">
             {level.title} Cleared
           </h2>
-          <p className="mt-1 text-sm font-medium text-[#7B5A12]">{verdict}</p>
+          <p className="mt-1 text-sm font-medium text-[#1B5E6B]">{verdict}</p>
 
           {/* Numeric summary row */}
-          <div className="mt-5 grid grid-cols-3 gap-4 border-y border-[#E5DCC5] py-4 text-center tabular-nums">
+          <div className="mt-5 grid grid-cols-3 gap-4 border-y border-[#D5E2EE] py-4 text-center tabular-nums">
             <div>
-              <div className="text-xs text-[#646F66]">Moves</div>
-              <div className="mt-0.5 font-display text-2xl font-bold text-[#18211C]">{moves}</div>
+              <div className="text-xs text-[#60778B]">Moves</div>
+              <div className="mt-0.5 font-display text-2xl font-bold text-[#152431]">{moves}</div>
             </div>
             <div>
-              <div className="text-xs text-[#646F66]">Par</div>
-              <div className="mt-0.5 font-display text-2xl font-bold text-[#18211C]">{level.par}</div>
+              <div className="text-xs text-[#60778B]">Par</div>
+              <div className="mt-0.5 font-display text-2xl font-bold text-[#152431]">{level.par}</div>
             </div>
             <div>
-              <div className="text-xs text-[#646F66]">XP</div>
-              <div className="mt-0.5 font-display text-2xl font-bold text-[#1E6B47]">+{earnedXp}</div>
+              <div className="text-xs text-[#60778B]">XP</div>
+              <div className="mt-0.5 font-display text-2xl font-bold text-[#1B5E6B]">+{earnedXp}</div>
             </div>
           </div>
 
           {/* Takeaway */}
-          <div className="mt-5 rounded-lg border border-[#E5DCC5] bg-[#F4EFE2] p-4">
-            <div className="text-xs font-semibold text-[#18211C]">Sage wisdom</div>
-            <p className="mt-1 text-sm leading-relaxed text-[#4F5A52]">{level.takeaway}</p>
+          <div className="mt-5 rounded-lg border border-[#D5E2EE] bg-[#EDF4FA] p-4">
+            <div className="text-xs font-semibold text-[#152431]">Sage wisdom</div>
+            <p className="mt-1 text-sm leading-relaxed text-[#4A6073]">{level.takeaway}</p>
           </div>
 
           {/* Actions */}
@@ -122,7 +122,7 @@ export function VictoryModal({
             <button
               type="button"
               onClick={hasNextLevel ? onNext : onViewLevels}
-              className="flex flex-1 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-[#144B32] bg-[#1E6B47] px-4 py-2.5 text-sm font-semibold text-[#FCF9F2] transition-colors hover:bg-[#175538] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B8861B] focus-visible:ring-offset-2"
+              className="flex flex-1 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-[#123E47] bg-[#1B5E6B] px-4 py-2.5 text-sm font-semibold text-[#F8FBFE] transition-colors hover:bg-[#154C57] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B8861B] focus-visible:ring-offset-2"
             >
               <span>{hasNextLevel ? 'Next Trial' : 'View Temples'}</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -130,7 +130,7 @@ export function VictoryModal({
             <button
               type="button"
               onClick={onReplay}
-              className="flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[#D8CCB0] bg-[#FCF9F2] px-4 py-2.5 text-sm font-semibold text-[#3C4740] transition-colors hover:bg-[#F1EAD9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B8861B] focus-visible:ring-offset-2"
+              className="flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[#C2D4E4] bg-[#F8FBFE] px-4 py-2.5 text-sm font-semibold text-[#32495C] transition-colors hover:bg-[#E4EDF5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B5E6B] focus-visible:ring-offset-2"
             >
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
               <span>Replay</span>

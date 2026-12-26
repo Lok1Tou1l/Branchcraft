@@ -10,8 +10,13 @@
   html,
   body {
     font-family: var(--font-sans);
-    background-color: #F4F0E5;
-    color: #18211C;
+    background-color: #EEF4F9;
+    background-image:
+      radial-gradient(ellipse 80% 50% at 50% -10%, rgba(186, 220, 244, 0.55) 0%, transparent 70%),
+      radial-gradient(circle at 12% 28%, rgba(255, 255, 255, 0.7) 0%, transparent 40%),
+      radial-gradient(circle at 88% 72%, rgba(203, 227, 246, 0.45) 0%, transparent 45%);
+    background-attachment: fixed;
+    color: #152431;
   }
 
   h1,
@@ -29,14 +34,14 @@
 }
 
 .graph-dot-grid {
-  background-color: #FCF9F2;
-  background-image: radial-gradient(circle, #D8CEB6 1.05px, transparent 1.05px);
+  background-color: #F8FBFE;
+  background-image: radial-gradient(circle, #BFD2E2 1.05px, transparent 1.05px);
   background-size: 24px 24px;
 }
 
 .graph-dot-grid-mini {
-  background-color: #F8F4EA;
-  background-image: radial-gradient(circle, #DDD3BC 0.85px, transparent 0.85px);
+  background-color: #F1F6FB;
+  background-image: radial-gradient(circle, #C8D9E8 0.85px, transparent 0.85px);
   background-size: 16px 16px;
 }
 
@@ -159,6 +164,65 @@
   animation: zelda-title-drift 2.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+@keyframes navi-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes navi-wing-left {
+  0%, 100% {
+    transform: rotate(0deg) scaleX(1);
+  }
+  50% {
+    transform: rotate(-18deg) scaleX(0.76);
+  }
+}
+
+@keyframes navi-wing-right {
+  0%, 100% {
+    transform: rotate(0deg) scaleX(1);
+  }
+  50% {
+    transform: rotate(18deg) scaleX(0.76);
+  }
+}
+
+@keyframes navi-bubble-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-navi-float {
+  animation: navi-float 2.8s ease-in-out infinite;
+}
+
+.animate-navi-wing-left {
+  transform-box: fill-box;
+  transform-origin: right center;
+  animation: navi-wing-left 0.24s ease-in-out infinite;
+}
+
+.animate-navi-wing-right {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: navi-wing-right 0.24s ease-in-out infinite;
+}
+
+.animate-navi-bubble {
+  transform-origin: bottom right;
+  animation: navi-bubble-pop 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
@@ -175,7 +239,11 @@
   .animate-edge-fade,
   .animate-zelda-area,
   .animate-zelda-rule,
-  .animate-zelda-title {
+  .animate-zelda-title,
+  .animate-navi-float,
+  .animate-navi-wing-left,
+  .animate-navi-wing-right,
+  .animate-navi-bubble {
     animation: none !important;
   }
   * {

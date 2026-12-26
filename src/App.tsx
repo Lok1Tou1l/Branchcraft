@@ -19,6 +19,8 @@ import { CheatSheetView } from './components/CheatSheetView';
 import { Footer } from './components/Footer';
 import { LeaderboardView } from './components/LeaderboardView';
 import { LevelsView } from './components/LevelsView';
+import { NaviHintButton } from './components/NaviHintButton';
+import { SnowfallOverlay } from './components/SnowfallOverlay';
 import { SplashScreen } from './components/SplashScreen';
 import { TopBar, type AppView } from './components/TopBar';
 import { TriforceEmblem } from './components/TriforceEmblem';
@@ -55,7 +57,7 @@ function RichInlineText({ text }: { text: string }) {
           return (
             <code
               key={idx}
-              className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[0.85em] font-medium text-slate-900"
+              className="rounded border border-[#D5E2EE] bg-[#E4EDF5] px-1.5 py-0.5 font-mono text-[0.85em] font-medium text-[#152431]"
             >
               {part.slice(1, -1)}
             </code>
@@ -66,17 +68,6 @@ function RichInlineText({ text }: { text: string }) {
     </>
   );
 }
-
-const SANDBOX_QUICK_COMMANDS = [
-  'git commit',
-  'git checkout -b experiment',
-  'git checkout main',
-  'git merge feature',
-  'git rebase main feature',
-  'git tag v1.0',
-  'git reset HEAD~1',
-  'git log',
-];
 
 export default function App() {
   const [progress, setProgress] = useState<PlayerProgress>(() => loadProgress());
@@ -615,7 +606,8 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F4F0E5] text-[#18211C] flex flex-col">
+    <div className="relative min-h-screen bg-transparent text-[#152431] flex flex-col">
+      {!showSplash && <SnowfallOverlay tone="light" className="z-20" />}
       <TopBar
         view={view}
         onNavigate={setView}
@@ -627,10 +619,10 @@ export default function App() {
 
       {/* ─── PLAY VIEW ─────────────────────────────────────────────── */}
       {view === 'play' && (
-        <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-4 py-5 sm:px-6 lg:px-8">
+        <main className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-4 py-5 sm:px-6 lg:px-8">
           {/* Official Workshop Active Temple Banner */}
           <div
-            className={`relative mb-5 overflow-hidden rounded-xl border border-[#C9B88E] bg-gradient-to-r ${currentTemple.bannerGradient}`}
+            className={`relative mb-5 overflow-hidden rounded-xl border border-[#9EB7CE] bg-gradient-to-r shadow-sm ${currentTemple.bannerGradient}`}
           >
             <div className="relative z-10 flex flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-6">
               <div className="flex items-center gap-4">
@@ -679,7 +671,7 @@ export default function App() {
                     type="button"
                     onClick={() => loadLevel(levelIdx - 1)}
                     disabled={levelIdx === 0}
-                    className="flex cursor-pointer items-center gap-1 rounded-md border border-amber-200/30 bg-[#121A15]/80 px-2.5 py-1.5 text-xs font-medium text-[#F5EEDB] transition-colors hover:border-amber-300/70 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="flex cursor-pointer items-center gap-1 rounded-md border border-sky-200/35 bg-[#0C1926]/80 px-2.5 py-1.5 text-xs font-medium text-[#EFF6FC] transition-colors hover:border-amber-300/75 disabled:cursor-not-allowed disabled:opacity-40"
                     aria-label="Previous trial"
                   >
                     <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -689,7 +681,7 @@ export default function App() {
                     type="button"
                     onClick={() => loadLevel(levelIdx + 1)}
                     disabled={levelIdx === LEVELS.length - 1}
-                    className="flex cursor-pointer items-center gap-1 rounded-md border border-amber-200/30 bg-[#121A15]/80 px-2.5 py-1.5 text-xs font-medium text-[#F5EEDB] transition-colors hover:border-amber-300/70 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="flex cursor-pointer items-center gap-1 rounded-md border border-sky-200/35 bg-[#0C1926]/80 px-2.5 py-1.5 text-xs font-medium text-[#EFF6FC] transition-colors hover:border-amber-300/75 disabled:cursor-not-allowed disabled:opacity-40"
                     aria-label="Next trial"
                   >
                     <span>Next</span>
@@ -704,11 +696,11 @@ export default function App() {
           <div className="grid flex-1 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_390px] items-start">
             {/* LEFT STAGE: Interactive Commit Graph + Terminal */}
             <section className="flex min-w-0 flex-col gap-4">
-              <div className="overflow-hidden rounded-xl border border-[#D8CCB0] bg-[#FCF9F2]">
+              <div className="overflow-hidden rounded-xl border border-[#C2D4E4] bg-[#F8FBFE]/95 backdrop-blur-sm">
                 {/* Graph Stage Toolbar */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5DCC5] px-4 py-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#D5E2EE] px-4 py-2.5">
                   <div
-                    className="inline-flex items-center gap-1 rounded-lg bg-[#EDE5D2] p-1"
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#E4EDF5] p-1"
                     role="tablist"
                     aria-label="Graph display mode"
                   >
@@ -727,8 +719,8 @@ export default function App() {
                         onClick={() => setCanvasMode(mode.id)}
                         className={`cursor-pointer whitespace-nowrap shrink-0 rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
                           canvasMode === mode.id
-                            ? 'bg-white text-slate-900 shadow-sm'
-                            : 'text-slate-600 hover:text-slate-900'
+                            ? 'bg-[#F8FBFE] text-[#152431] shadow-sm'
+                            : 'text-[#4A6073] hover:text-[#152431]'
                         }`}
                       >
                         {mode.label}
@@ -741,7 +733,7 @@ export default function App() {
                       type="button"
                       onClick={handleUndoPuzzle}
                       disabled={undoStack.length === 0}
-                      className="flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40"
+                      className="flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium text-[#4A6073] transition-colors hover:bg-[#E4EDF5] hover:text-[#152431] disabled:cursor-not-allowed disabled:opacity-40"
                       title="Undo last move"
                     >
                       <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -751,7 +743,7 @@ export default function App() {
                       type="button"
                       onClick={handleRedoPuzzle}
                       disabled={redoStack.length === 0}
-                      className="flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40"
+                      className="flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium text-[#4A6073] transition-colors hover:bg-[#E4EDF5] hover:text-[#152431] disabled:cursor-not-allowed disabled:opacity-40"
                       title="Redo move"
                     >
                       <Redo2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -760,7 +752,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={handleToggleMute}
-                      className="cursor-pointer rounded-md p-1.5 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                      className="cursor-pointer rounded-md p-1.5 text-[#4A6073] transition-colors hover:bg-[#E4EDF5] hover:text-[#152431]"
                       aria-label={progress.muted ? 'Unmute music and sounds' : 'Mute music and sounds'}
                       title={progress.muted ? 'Unmute music & sounds' : 'Mute music & sounds'}
                     >
@@ -776,7 +768,7 @@ export default function App() {
                 {/* Main Pixel Dungeon Canvas */}
                 {canvasMode === 'goal' ? (
                   <div className="relative">
-                    <div className="border-b border-[#D4A12A] bg-[#FBF2D4] px-4 py-1.5 text-xs font-medium text-[#6B4E0E]">
+                    <div className="border-b border-[#C8931E]/60 bg-[#EDF4FA] px-4 py-1.5 text-xs font-medium text-[#32495C]">
                       Viewing target shrine layout — switch back to Your Graph to guide Link.
                     </div>
                     <CommitGraph
@@ -799,7 +791,7 @@ export default function App() {
                 )}
 
                 {/* Subtle graph caption */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/70 px-4 py-2 text-xs text-slate-500">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#D5E2EE] bg-[#EDF4FA]/90 px-4 py-2 text-xs text-[#60778B]">
                   <span>Click any commit to inspect or act on it. Click a branch label to switch.</span>
                   <span className="font-mono">
                     {Object.keys(repoState.commits).length} commits · {Object.keys(repoState.branches).length} branches
@@ -811,7 +803,6 @@ export default function App() {
               <CommandTerminal
                 repoState={repoState}
                 entries={terminalEntries}
-                quickCommands={currentLevel.quickCommands}
                 onRunCommand={handlePuzzleCommand}
               />
             </section>
@@ -819,8 +810,8 @@ export default function App() {
             {/* RIGHT DECK: Puzzle Briefing, Goal Preview, Objectives & Hints */}
             <aside className="flex flex-col gap-5">
               {/* Briefing Card */}
-              <div className="rounded-xl border border-[#D8CCB0] bg-[#FCF9F2] p-6">
-                <div className="flex items-center justify-between gap-2 text-xs text-[#646F66] tabular-nums">
+              <div className="rounded-xl border border-[#C2D4E4] bg-[#F8FBFE]/95 p-6 backdrop-blur-sm">
+                <div className="flex items-center justify-between gap-2 text-xs text-[#60778B] tabular-nums">
                   <span>{String(currentLevel.number).padStart(2, '0')}. {currentLevel.chapter}</span>
                   {currentLevelSaved?.solved && (
                     <span className="inline-flex items-center gap-0.5 text-amber-500" aria-label={`Best: ${currentLevelSaved.stars} stars`}>
@@ -828,7 +819,7 @@ export default function App() {
                         <Star
                           key={i}
                           className={`h-3.5 w-3.5 ${
-                            i <= currentLevelSaved.stars ? 'fill-[#D99B16] text-[#B8800E]' : 'text-[#DFD5BC]'
+                            i <= currentLevelSaved.stars ? 'fill-[#D99B16] text-[#B8800E]' : 'text-[#C2D4E4]'
                           }`}
                           aria-hidden="true"
                         />
@@ -837,31 +828,31 @@ export default function App() {
                   )}
                 </div>
 
-                <h1 className="mt-2 font-display text-2xl font-bold tracking-wide text-[#18211C]">
+                <h1 className="mt-2 font-display text-2xl font-bold tracking-wide text-[#152431]">
                   {currentLevel.title}
                 </h1>
-                <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                <p className="mt-2 text-sm leading-relaxed text-[#4A6073]">
                   <RichInlineText text={currentLevel.goalText} />
                 </p>
 
                 {/* Objectives Checklist */}
-                <div className="mt-5 border-t border-slate-100 pt-4">
-                  <h2 className="text-xs font-semibold text-slate-700">Objectives</h2>
+                <div className="mt-5 border-t border-[#D5E2EE] pt-4">
+                  <h2 className="text-xs font-semibold text-[#32495C]">Objectives</h2>
                   <ul className="mt-2.5 space-y-2">
                     {evaluation.objectives.map((obj) => (
                       <li key={obj.id} className="flex items-start gap-2 text-sm">
                         {obj.met ? (
                           <CheckCircle2
-                            className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"
+                            className="mt-0.5 h-4 w-4 shrink-0 text-[#1B5E6B]"
                             aria-hidden="true"
                           />
                         ) : (
                           <Circle
-                            className="mt-0.5 h-4 w-4 shrink-0 text-slate-300"
+                            className="mt-0.5 h-4 w-4 shrink-0 text-[#AFC4D6]"
                             aria-hidden="true"
                           />
                         )}
-                        <span className={obj.met ? 'text-emerald-800 font-medium' : 'text-slate-700'}>
+                        <span className={obj.met ? 'text-[#1B5E6B] font-medium' : 'text-[#32495C]'}>
                           {obj.label}
                         </span>
                       </li>
@@ -870,18 +861,18 @@ export default function App() {
                 </div>
 
                 {/* Live Mini Target Preview */}
-                <div className="mt-5 border-t border-slate-100 pt-4">
+                <div className="mt-5 border-t border-[#D5E2EE] pt-4">
                   <div className="mb-2 flex items-center justify-between">
-                    <h2 className="text-xs font-semibold text-slate-700">Target graph</h2>
+                    <h2 className="text-xs font-semibold text-[#32495C]">Target graph</h2>
                     <button
                       type="button"
                       onClick={() => setCanvasMode(canvasMode === 'goal' ? 'graph' : 'goal')}
-                      className="cursor-pointer text-xs font-medium text-blue-700 hover:text-blue-800"
+                      className="cursor-pointer text-xs font-semibold text-[#1B5E6B] hover:text-[#154C57]"
                     >
                       {canvasMode === 'goal' ? 'Show yours' : 'Expand'}
                     </button>
                   </div>
-                  <div className="overflow-hidden rounded-lg border border-[#C9B88E]">
+                  <div className="overflow-hidden rounded-lg border border-[#9EB7CE]">
                     <CommitGraph
                       state={currentLevel.targetState}
                       templeNumber={currentLevel.chapterNumber}
@@ -893,10 +884,10 @@ export default function App() {
               </div>
 
               {/* Progressive 3-Tier Hints */}
-              <div className="rounded-xl border border-[#D8CCB0] bg-[#FCF9F2] p-5">
+              <div className="rounded-xl border border-[#C2D4E4] bg-[#F8FBFE]/95 p-5 backdrop-blur-sm">
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="flex items-center gap-1.5 text-sm font-semibold text-[#18211C]">
-                    <Lightbulb className="h-4 w-4 text-[#B8861B]" aria-hidden="true" />
+                  <h2 className="flex items-center gap-1.5 text-sm font-semibold text-[#152431]">
+                    <Lightbulb className="h-4 w-4 text-[#C8931E]" aria-hidden="true" />
                     <span>Sage Hints</span>
                   </h2>
                   {hintsRevealed < 3 && (
@@ -906,7 +897,7 @@ export default function App() {
                         playSound('hint', progress.muted);
                         setHintsRevealed((h) => Math.min(3, h + 1));
                       }}
-                      className="cursor-pointer whitespace-nowrap rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 transition-colors hover:border-amber-300 hover:bg-amber-50 hover:text-amber-900"
+                      className="cursor-pointer whitespace-nowrap rounded-md border border-[#C2D4E4] bg-[#EDF4FA] px-2.5 py-1 text-xs font-semibold text-[#32495C] transition-colors hover:border-[#1B5E6B] hover:bg-[#E7F3F5] hover:text-[#1B5E6B]"
                     >
                       {hintsRevealed === 0 ? 'Show hint 1' : `Show hint ${hintsRevealed + 1}`}
                     </button>
@@ -914,14 +905,14 @@ export default function App() {
                 </div>
 
                 {hintsRevealed === 0 ? (
-                  <p className="mt-2 text-xs text-slate-500">
+                  <p className="mt-2 text-xs text-[#60778B]">
                     Stuck? Reveal up to three progressive hints, ending with the exact commands.
                   </p>
                 ) : (
                   <ol className="mt-3 space-y-2.5">
                     {currentLevel.hints.slice(0, hintsRevealed).map((hint, idx) => (
-                      <li key={idx} className="rounded-lg bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-700">
-                        <span className="font-semibold text-slate-900">{idx + 1}. </span>
+                      <li key={idx} className="rounded-lg border border-[#D5E2EE] bg-[#EDF4FA] px-3 py-2 text-xs leading-relaxed text-[#32495C]">
+                        <span className="font-semibold text-[#152431]">{idx + 1}. </span>
                         <RichInlineText text={hint} />
                       </li>
                     ))}
@@ -930,12 +921,12 @@ export default function App() {
               </div>
 
               {/* Repo Pointer Snapshot */}
-              <div className="rounded-xl border border-[#D8CCB0] bg-[#FCF9F2] p-5">
-                <h2 className="text-sm font-semibold text-[#18211C]">Current pointers</h2>
+              <div className="rounded-xl border border-[#C2D4E4] bg-[#F8FBFE]/95 p-5 backdrop-blur-sm">
+                <h2 className="text-sm font-semibold text-[#152431]">Current pointers</h2>
                 <dl className="mt-3 space-y-2 text-xs tabular-nums">
                   <div className="flex items-center justify-between gap-3">
-                    <dt className="text-slate-500">HEAD</dt>
-                    <dd className="font-mono font-medium text-slate-900">
+                    <dt className="text-[#60778B]">HEAD</dt>
+                    <dd className="font-mono font-medium text-[#152431]">
                       {repoState.head.type === 'branch'
                         ? `→ ${repoState.head.ref}`
                         : `detached (${repoState.commits[repoState.head.ref]?.label ?? '?'})`}
@@ -945,16 +936,16 @@ export default function App() {
                     .sort(([a], [b]) => a.localeCompare(b))
                     .map(([bName, bid]) => (
                       <div key={bName} className="flex items-center justify-between gap-3">
-                        <dt className="font-mono text-slate-600">{bName}</dt>
-                        <dd className="font-mono text-slate-900">{repoState.commits[bid]?.label ?? '?'}</dd>
+                        <dt className="font-mono text-[#4A6073]">{bName}</dt>
+                        <dd className="font-mono text-[#152431]">{repoState.commits[bid]?.label ?? '?'}</dd>
                       </div>
                     ))}
                   {Object.entries(repoState.tags)
                     .sort(([a], [b]) => a.localeCompare(b))
                     .map(([tName, tid]) => (
-                      <div key={`tag-${tName}`} className="flex items-center justify-between gap-3 border-t border-slate-100 pt-1.5">
-                        <dt className="font-mono text-slate-500">tag: {tName}</dt>
-                        <dd className="font-mono text-slate-900">{repoState.commits[tid]?.label ?? '?'}</dd>
+                      <div key={`tag-${tName}`} className="flex items-center justify-between gap-3 border-t border-[#D5E2EE] pt-1.5">
+                        <dt className="font-mono text-[#60778B]">tag: {tName}</dt>
+                        <dd className="font-mono text-[#152431]">{repoState.commits[tid]?.label ?? '?'}</dd>
                       </div>
                     ))}
                 </dl>
@@ -982,19 +973,19 @@ export default function App() {
 
       {/* ─── SANDBOX VIEW ──────────────────────────────────────────── */}
       {view === 'sandbox' && (
-        <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-4 py-6 sm:px-6 lg:px-8">
+        <main className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-4 py-6 sm:px-6 lg:px-8">
           <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h1 className="font-display text-3xl font-bold tracking-tight text-slate-900">
+              <h1 className="font-display text-3xl font-bold tracking-tight text-[#152431]">
                 Free Sandbox
               </h1>
-              <p className="mt-1 text-sm text-slate-600">
+              <p className="mt-1 text-sm text-[#4A6073]">
                 Experiment freely with branching, merging, rebasing, cherry-picking, resetting, reverting, and tagging.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <div
-                className="inline-flex items-center gap-1 rounded-lg border border-[#D8CCB0] bg-[#ECE4D1] p-1"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#C2D4E4] bg-[#E4EDF5]/90 p-1 backdrop-blur-sm"
                 role="tablist"
                 aria-label="Choose sandbox dungeon theme"
               >
@@ -1012,8 +1003,8 @@ export default function App() {
                     onClick={() => setSandboxTemple(t.id)}
                     className={`cursor-pointer whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
                       sandboxTemple === t.id
-                        ? 'bg-[#FCF9F2] text-[#18211C] shadow-sm'
-                        : 'text-[#556058] hover:text-[#18211C]'
+                        ? 'bg-[#F8FBFE] text-[#152431] shadow-sm'
+                        : 'text-[#4A6073] hover:text-[#152431]'
                     }`}
                   >
                     {t.label}
@@ -1024,7 +1015,7 @@ export default function App() {
                 type="button"
                 onClick={handleSandboxUndo}
                 disabled={sandboxUndo.length === 0}
-                className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#D8CCB0] bg-[#FCF9F2] px-3 py-1.5 text-xs font-medium text-[#3C4740] hover:bg-[#F1EAD9] disabled:opacity-40"
+                className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#C2D4E4] bg-[#F8FBFE]/95 px-3 py-1.5 text-xs font-medium text-[#32495C] hover:bg-[#E4EDF5] disabled:opacity-40"
               >
                 <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Undo</span>
@@ -1033,7 +1024,7 @@ export default function App() {
                 type="button"
                 onClick={handleSandboxRedo}
                 disabled={sandboxRedo.length === 0}
-                className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#D8CCB0] bg-[#FCF9F2] px-3 py-1.5 text-xs font-medium text-[#3C4740] hover:bg-[#F1EAD9] disabled:opacity-40"
+                className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#C2D4E4] bg-[#F8FBFE]/95 px-3 py-1.5 text-xs font-medium text-[#32495C] hover:bg-[#E4EDF5] disabled:opacity-40"
               >
                 <Redo2 className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Redo</span>
@@ -1047,7 +1038,7 @@ export default function App() {
                   setSandboxEntries([]);
                   setSandboxSelectedId(null);
                 }}
-                className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#D8CCB0] bg-[#FCF9F2] px-3 py-1.5 text-xs font-medium text-[#3C4740] hover:bg-[#F1EAD9]"
+                className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#C2D4E4] bg-[#F8FBFE]/95 px-3 py-1.5 text-xs font-medium text-[#32495C] hover:bg-[#E4EDF5]"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Fresh repo</span>
@@ -1056,7 +1047,7 @@ export default function App() {
           </div>
 
           <div className="flex flex-1 flex-col gap-4">
-            <div className="overflow-hidden rounded-xl border border-[#D8CCB0] bg-[#FCF9F2]">
+            <div className="overflow-hidden rounded-xl border border-[#C2D4E4] bg-[#F8FBFE]/95 backdrop-blur-sm">
               <CommitGraph
                 state={sandboxState}
                 templeNumber={sandboxTemple}
@@ -1065,7 +1056,7 @@ export default function App() {
                 onSelectCommit={setSandboxSelectedId}
                 onQuickCommand={(cmd) => handleSandboxCommand(cmd)}
               />
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/70 px-4 py-2 text-xs text-slate-500">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#D5E2EE] bg-[#EDF4FA]/90 px-4 py-2 text-xs text-[#60778B]">
                 <span>Click any commit node for quick checkout, cherry-pick, revert, or reset actions.</span>
                 <span className="font-mono">
                   {Object.keys(sandboxState.commits).length} commits · {Object.keys(sandboxState.branches).length} branches · {Object.keys(sandboxState.tags).length} tags
@@ -1076,7 +1067,6 @@ export default function App() {
             <CommandTerminal
               repoState={sandboxState}
               entries={sandboxEntries}
-              quickCommands={SANDBOX_QUICK_COMMANDS}
               onRunCommand={(cmd) => handleSandboxCommand(cmd)}
             />
           </div>
@@ -1146,6 +1136,17 @@ export default function App() {
       {/* ─── ZELDA AREA ENTRANCE BANNER ────────────────────────────── */}
       {!showSplash && (
         <AreaEntrance area={areaEntrance} onComplete={handleEntranceComplete} />
+      )}
+
+      {/* ─── FLOATING NAVI HINT BUTTON ─────────────────────────────── */}
+      {!showSplash && !showVictory && view === 'play' && (
+        <NaviHintButton
+          levelId={currentLevel.id}
+          hints={currentLevel.hints}
+          hintsRevealed={hintsRevealed}
+          onRevealNext={() => setHintsRevealed((h) => Math.min(3, h + 1))}
+          onPlaySound={() => playSound('hint', progress.muted)}
+        />
       )}
     </div>
   );

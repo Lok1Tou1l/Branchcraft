@@ -40,7 +40,7 @@ export function AreaEntrance({ area, onComplete }: AreaEntranceProps) {
         className="relative flex w-full max-w-2xl flex-col items-center px-6 py-5 sm:px-10 sm:py-6 text-center"
         style={{
           background:
-            'radial-gradient(ellipse at center, rgba(11, 18, 14, 0.88) 0%, rgba(11, 18, 14, 0.62) 55%, rgba(11, 18, 14, 0) 100%)',
+            'radial-gradient(ellipse at center, rgba(9, 19, 31, 0.90) 0%, rgba(12, 26, 42, 0.66) 55%, rgba(12, 26, 42, 0) 100%)',
         }}
       >
         {/* Top gold filigree divider with diamond crest */}

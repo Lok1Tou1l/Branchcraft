@@ -784,7 +784,7 @@ export function CommitGraph({
   return (
     <div
       ref={containerRef}
-      className={`relative w-full overflow-x-auto overflow-y-hidden select-none bg-[#18211C] ${className}`}
+      className={`relative w-full overflow-x-auto overflow-y-hidden select-none bg-[#0F1A24] ${className}`}
     >
       <canvas
         ref={canvasRef}
@@ -806,13 +806,13 @@ export function CommitGraph({
       {/* Selected commit popover actions (main interactive canvas only) */}
       {interactive && selectedCommitId && state.commits[selectedCommitId] && (
         <div
-          className="animate-panel-rise absolute bottom-3 left-3 right-3 sm:right-auto sm:min-w-[320px] rounded-xl border-2 border-[#C89B2B] bg-[#FCF9F2]/98 p-3.5 shadow-xl backdrop-blur-sm"
+          className="animate-panel-rise absolute bottom-3 left-3 right-3 sm:right-auto sm:min-w-[320px] rounded-xl border-2 border-[#8FBAD9] bg-[#F8FBFE]/98 p-3.5 shadow-xl backdrop-blur-sm"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-start justify-between gap-3">
             <div>
-              <div className="flex items-center gap-2 text-xs text-[#646F66]">
-                <span className="font-mono font-semibold text-[#18211C]">
+              <div className="flex items-center gap-2 text-xs text-[#60778B]">
+                <span className="font-mono font-semibold text-[#152431]">
                   {state.commits[selectedCommitId].label}
                 </span>
                 <span aria-hidden="true">·</span>
@@ -826,14 +826,14 @@ export function CommitGraph({
                     : 'Commit stone'}
                 </span>
               </div>
-              <p className="mt-0.5 text-sm font-medium text-[#18211C]">
+              <p className="mt-0.5 text-sm font-medium text-[#152431]">
                 {state.commits[selectedCommitId].message}
               </p>
             </div>
             <button
               type="button"
               onClick={() => onSelectCommit?.(null)}
-              className="cursor-pointer rounded-md px-2 py-1 text-xs font-medium text-[#646F66] hover:bg-[#EDE5D2] hover:text-[#18211C]"
+              className="cursor-pointer rounded-md px-2 py-1 text-xs font-medium text-[#60778B] hover:bg-[#E4EDF5] hover:text-[#152431]"
               aria-label="Close commit details"
             >
               Close
@@ -841,14 +841,14 @@ export function CommitGraph({
           </div>
 
           {onQuickCommand && (
-            <div className="mt-3 flex flex-wrap gap-1.5 border-t border-[#E5DCC5] pt-2.5">
+            <div className="mt-3 flex flex-wrap gap-1.5 border-t border-[#D5E2EE] pt-2.5">
               <button
                 type="button"
                 onClick={() => {
                   onQuickCommand(`git checkout ${state.commits[selectedCommitId].label}`);
                   onSelectCommit?.(null);
                 }}
-                className="cursor-pointer whitespace-nowrap rounded-md border border-[#C9B88E] bg-[#F4EFE2] px-2.5 py-1 text-xs font-mono font-medium text-[#18211C] hover:border-[#1E6B47] hover:bg-[#ECF5F0] hover:text-[#1E6B47]"
+                className="cursor-pointer whitespace-nowrap rounded-md border border-[#9EB7CE] bg-[#EDF4FA] px-2.5 py-1 text-xs font-mono font-medium text-[#152431] hover:border-[#1B5E6B] hover:bg-[#E7F3F5] hover:text-[#1B5E6B]"
               >
                 checkout
               </button>
@@ -858,7 +858,7 @@ export function CommitGraph({
                   onQuickCommand(`git cherry-pick ${state.commits[selectedCommitId].label}`);
                   onSelectCommit?.(null);
                 }}
-                className="cursor-pointer whitespace-nowrap rounded-md border border-[#C9B88E] bg-[#F4EFE2] px-2.5 py-1 text-xs font-mono font-medium text-[#18211C] hover:border-[#1E6B47] hover:bg-[#ECF5F0] hover:text-[#1E6B47]"
+                className="cursor-pointer whitespace-nowrap rounded-md border border-[#9EB7CE] bg-[#EDF4FA] px-2.5 py-1 text-xs font-mono font-medium text-[#152431] hover:border-[#1B5E6B] hover:bg-[#E7F3F5] hover:text-[#1B5E6B]"
               >
                 cherry-pick
               </button>
@@ -868,7 +868,7 @@ export function CommitGraph({
                   onQuickCommand(`git revert ${state.commits[selectedCommitId].label}`);
                   onSelectCommit?.(null);
                 }}
-                className="cursor-pointer whitespace-nowrap rounded-md border border-[#C9B88E] bg-[#F4EFE2] px-2.5 py-1 text-xs font-mono font-medium text-[#18211C] hover:border-[#B83A1E] hover:bg-[#FBF0EC] hover:text-[#B83A1E]"
+                className="cursor-pointer whitespace-nowrap rounded-md border border-[#9EB7CE] bg-[#EDF4FA] px-2.5 py-1 text-xs font-mono font-medium text-[#152431] hover:border-[#B83A1E] hover:bg-[#FBF0EC] hover:text-[#B83A1E]"
               >
                 revert
               </button>
@@ -878,7 +878,7 @@ export function CommitGraph({
                   onQuickCommand(`git reset ${state.commits[selectedCommitId].label}`);
                   onSelectCommit?.(null);
                 }}
-                className="cursor-pointer whitespace-nowrap rounded-md border border-[#C9B88E] bg-[#F4EFE2] px-2.5 py-1 text-xs font-mono font-medium text-[#18211C] hover:border-[#C26A18] hover:bg-[#FDF3E7] hover:text-[#964D0B]"
+                className="cursor-pointer whitespace-nowrap rounded-md border border-[#9EB7CE] bg-[#EDF4FA] px-2.5 py-1 text-xs font-mono font-medium text-[#152431] hover:border-[#C26A18] hover:bg-[#FDF3E7] hover:text-[#964D0B]"
               >
                 reset here
               </button>
