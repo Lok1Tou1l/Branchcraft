@@ -18,12 +18,23 @@ export interface LeaderboardResponse {
   source: LeaderboardSource;
 }
 
+let apiRouteMissing = false;
+
 /**
  * Fetches rankings directly from the server's leaderboard.db endpoint. If the
- * route is unreachable (such as on a static host), falls back cleanly to
- * browser-saved real player entries without throwing a broken error screen.
+ * route is missing (404 on a static host), remembers that for the session so it
+ * falls back cleanly without repeating 404 requests.
  */
 export async function fetchLeaderboard(limit = 50): Promise<LeaderboardResponse> {
+  if (apiRouteMissing) {
+    const localEntries = loadLocalLeaderboard();
+    return {
+      entries: localEntries,
+      totalPlayers: localEntries.length,
+      source: 'local',
+    };
+  }
+
   try {
     const res = await fetch(`/api/leaderboard?limit=${encodeURIComponent(String(limit))}`, {
       cache: 'no-store',
@@ -42,21 +53,11 @@ export async function fetchLeaderboard(limit = 50): Promise<LeaderboardResponse>
         };
       }
     }
-    if (res.status === 404 || !res.ok) {
-      const localEntries = loadLocalLeaderboard();
-      return {
-        entries: localEntries,
-        totalPlayers: localEntries.length,
-        source: 'local',
-      };
+    if (res.status === 404) {
+      apiRouteMissing = true;
     }
   } catch {
-    const localEntries = loadLocalLeaderboard();
-    return {
-      entries: localEntries,
-      totalPlayers: localEntries.length,
-      source: 'local',
-    };
+    // Fall through to browser-saved response
   }
 
   const localEntries = loadLocalLeaderboard();
@@ -74,6 +75,14 @@ export async function fetchLeaderboard(limit = 50): Promise<LeaderboardResponse>
 export async function syncLeaderboardScore(payload: LeaderboardPayload): Promise<LeaderboardResponse> {
   // Always keep local copy updated with the player's real score
   const localEntries = saveLocalLeaderboardEntry(payload);
+
+  if (apiRouteMissing) {
+    return {
+      entries: localEntries,
+      totalPlayers: localEntries.length,
+      source: 'local',
+    };
+  }
 
   try {
     const res = await fetch('/api/leaderboard', {
@@ -94,6 +103,9 @@ export async function syncLeaderboardScore(payload: LeaderboardPayload): Promise
           source: 'db',
         };
       }
+    }
+    if (res.status === 404) {
+      apiRouteMissing = true;
     }
   } catch {
     // Fall through to browser-saved response
